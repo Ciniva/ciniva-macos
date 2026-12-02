@@ -9,6 +9,7 @@ APP=build/Ciniva.app
 VERSION=${VERSION:-$(tr -d "[:space:]" < VERSION)}
 BUILD=${BUILD:-1}
 
+export PKG_CONFIG_PATH="$(brew --prefix libarchive)/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
 swift build -c "$CONFIG" --product Ciniva
 BIN=$(swift build -c "$CONFIG" --show-bin-path)/Ciniva
 
