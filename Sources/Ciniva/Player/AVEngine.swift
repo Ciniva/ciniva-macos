@@ -72,24 +72,35 @@ final class AVEngine: PlaybackEngine {
         switch item.status {
         case .readyToPlay where !started:
             started = true
-            if item.duration.isNumeric { controller?.engineDuration(item.duration.seconds) }
-            let begin = { [weak self] in
-                self?.player.play()
-                self?.controller?.engineDidLoad()
-            }
-            if startAt > 1 {
-                player.seek(to: CMTime(seconds: startAt, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { _ in
-                    onMain { begin() }
-                }
-            } else {
-                begin()
-            }
-            Task { await loadTracks(item) }
+            Task { await start(item) }
         case .failed:
             controller?.engineDidFail(item.error?.localizedDescription ?? "AVFoundation could not open this file.")
         default:
             break
         }
+    }
+
+    @MainActor
+    private func start(_ item: AVPlayerItem) async {
+        // An unplayable video track (e.g. HEVC tagged hev1) still "plays": audio runs with no picture and never fails.
+        if let video = try? await item.asset.loadTracks(withMediaType: .video).first,
+           (try? await video.load(.isPlayable)) == false {
+            controller?.engineDidFail("AVFoundation can't decode this video.")
+            return
+        }
+        if item.duration.isNumeric { controller?.engineDuration(item.duration.seconds) }
+        let begin = { [weak self] in
+            self?.player.play()
+            self?.controller?.engineDidLoad()
+        }
+        if startAt > 1 {
+            player.seek(to: CMTime(seconds: startAt, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { _ in
+                onMain { begin() }
+            }
+        } else {
+            begin()
+        }
+        Task { await loadTracks(item) }
     }
 
     @MainActor
