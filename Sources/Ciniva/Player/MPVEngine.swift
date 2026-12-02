@@ -118,8 +118,10 @@ final class MPVEngine: PlaybackEngine {
     }
 
     private static func pinVulkanDriver() {
-        let icd = "/opt/homebrew/etc/vulkan/icd.d/MoltenVK_icd.json"
-        guard FileManager.default.fileExists(atPath: icd) else { return }
+        let bundled = Bundle.main.url(forResource: "MoltenVK_icd", withExtension: "json", subdirectory: "vulkan/icd.d")?.path
+        guard let icd = [bundled, "/opt/homebrew/etc/vulkan/icd.d/MoltenVK_icd.json"]
+            .compactMap({ $0 })
+            .first(where: { FileManager.default.fileExists(atPath: $0) }) else { return }
         setenv("VK_DRIVER_FILES", icd, 1)
         setenv("VK_ICD_FILENAMES", icd, 1)
     }

@@ -50,6 +50,21 @@ if [[ ${BUNDLE_LIBS:-0} == 1 ]]; then
             for ((i = 1; i < n; i++)); do install_name_tool -delete_rpath "$rp" "$f" 2>/dev/null; done
         done
     done
+    # The Vulkan loader only finds drivers through an ICD manifest, and the hardened runtime won't load Homebrew's ad hoc signed MoltenVK.
+    cp "$(brew --prefix molten-vk)/lib/libMoltenVK.dylib" "$APP/Contents/Frameworks/"
+    chmod u+w "$APP/Contents/Frameworks/libMoltenVK.dylib"
+    install_name_tool -id @rpath/libMoltenVK.dylib "$APP/Contents/Frameworks/libMoltenVK.dylib"
+    mkdir -p "$APP/Contents/Resources/vulkan/icd.d"
+    cat > "$APP/Contents/Resources/vulkan/icd.d/MoltenVK_icd.json" <<ICD
+{
+    "file_format_version": "1.0.0",
+    "ICD": {
+        "library_path": "../../../Frameworks/libMoltenVK.dylib",
+        "api_version": "1.4.0",
+        "is_portability_driver": true
+    }
+}
+ICD
     if otool -L "$APP/Contents/MacOS/Ciniva" "$APP"/Contents/Frameworks/*.dylib | grep -E '^\s+/(opt/homebrew|usr/local)/'; then
         echo "error: the app still links Homebrew libraries" >&2
         exit 1
