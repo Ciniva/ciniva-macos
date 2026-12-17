@@ -43,7 +43,7 @@ final class AVEngine: PlaybackEngine {
         startAt = start
         let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: false])
         let item = AVPlayerItem(asset: asset)
-        item.preferredForwardBufferDuration = 30
+        item.preferredForwardBufferDuration = TimeInterval(Prefs.buffer)
         self.item = item
 
         observations = [

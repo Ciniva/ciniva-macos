@@ -33,6 +33,8 @@ enum SidebarItem: Hashable {
     case home
     case movies
     case shows
+    case files
+    case downloads
     case plugin(String, String)
 }
 
@@ -49,6 +51,8 @@ final class AppModel {
         case loading
         case signedOut
         case ready
+        /// The server can't be reached; downloaded files can still be played.
+        case offline
     }
 
     static let defaultServer = "http://srv1.local:8484"
@@ -93,7 +97,13 @@ final class AppModel {
             sessionExpired()
         } catch {
             errorMessage = "Couldn't reach \(base.absoluteString): \(error.localizedDescription)"
-            phase = .signedOut
+            if Downloads.shared.hasPlayable {
+                client = c
+                selection = .downloads
+                phase = .offline
+            } else {
+                phase = .signedOut
+            }
         }
     }
 
@@ -137,6 +147,8 @@ final class AppModel {
         selection = .home
         path = []
         phase = .ready
+        Downloads.shared.client = c
+        Task { await PendingProgress.flush(c) }
         Task { await loadPlugins() }
         startEvents()
     }
@@ -160,6 +172,7 @@ final class AppModel {
         eventsTask = nil
         hasStoredSession = false
         client = nil
+        Downloads.shared.client = nil
         user = nil
         playback = nil
         plugins = []

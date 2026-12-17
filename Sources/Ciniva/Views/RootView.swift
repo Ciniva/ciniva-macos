@@ -13,8 +13,12 @@ struct RootView: View {
                 SignInView()
             case .ready:
                 BrowserView()
+            case .offline:
+                OfflineView()
             }
         }
+        .allowsHitTesting(model.playback == nil)
+        .accessibilityHidden(model.playback != nil)
         .overlay {
             if model.playback != nil {
                 PlayerScreen().transition(.opacity)
@@ -109,6 +113,8 @@ struct BrowserView: View {
                 Section("Library") {
                     Label("Movies", systemImage: "film").tag(SidebarItem.movies)
                     Label("Shows", systemImage: "tv").tag(SidebarItem.shows)
+                    Label("Files", systemImage: "doc.text.magnifyingglass").tag(SidebarItem.files)
+                    Label("Downloads", systemImage: "arrow.down.circle").tag(SidebarItem.downloads)
                 }
                 if !model.navPlugins.isEmpty {
                     Section("Plugins") {
@@ -136,6 +142,8 @@ struct BrowserView: View {
                         switch model.selection {
                         case .movies: LibraryGridView(kind: .movies).id("movies")
                         case .shows: LibraryGridView(kind: .shows).id("shows")
+                        case .files: FilesView().id("files")
+                        case .downloads: DownloadsView().id("downloads")
                         case .plugin(let id, let page): PluginPageView(pluginId: id, nav: PluginNav(page: page)).id("\(id)/\(page)")
                         default: HomeView()
                         }

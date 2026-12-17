@@ -140,6 +140,9 @@ struct MovieDetailView: View {
             } label: {
                 Label(watched ? "Mark Unwatched" : "Mark Watched", systemImage: watched ? "eye.slash" : "checkmark")
             }
+            if let f = file {
+                DownloadButton(fileId: f.id, title: m.title, subtitle: m.year.map(String.init), imagePath: m.backdropPath ?? m.posterPath)
+            }
             PluginActionButtons(kind: "movie", context: PluginContext(kind: "movie", id: m.id, tmdbId: m.tmdbId, title: m.title, year: m.year))
         }
         .controlSize(.large)
@@ -334,6 +337,8 @@ struct EpisodeRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
 
             if let f {
+                DownloadButton(fileId: f.id, title: show.title, subtitle: episode.label, showId: show.id,
+                               imagePath: episode.stillPath ?? show.backdropPath, compact: true)
                 Button {
                     Task { await model.setWatched(episode.files, !f.isWatched) }
                 } label: {

@@ -35,6 +35,11 @@ public struct CinivaClient: Sendable {
         return URLSession(configuration: c)
     }()
 
+    /// Decodes a file as `GET /api/files/{id}` returns it (also when saved for offline use).
+    public static func decodeFile(_ data: Data) throws -> MediaFile {
+        try libraryDecoder.decode(MediaFile.self, from: data)
+    }
+
     static var libraryDecoder: JSONDecoder {
         let d = JSONDecoder()
         d.keyDecodingStrategy = .convertFromSnakeCase

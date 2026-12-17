@@ -16,6 +16,7 @@ struct PlayerScreen: View {
             }
         }
         .ignoresSafeArea()
+        .background(PlayerWindowChrome())
     }
 }
 
@@ -89,7 +90,7 @@ private struct PlayerContainer: View {
                 .padding()
             }
 
-            if controlsVisible || controller.isPaused || showEpisodes {
+            if controlsVisible || controller.isPaused || showEpisodes || showInfo {
                 controls.transition(.opacity)
             }
 
@@ -97,7 +98,7 @@ private struct PlayerContainer: View {
                 upNextCard(upNext)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .padding(.trailing, showEpisodes ? 420 : 28)
-                    .padding(.bottom, controlsVisible || controller.isPaused ? 120 : 40)
+                    .padding(.bottom, controlsVisible || controller.isPaused || showInfo ? 120 : 40)
                     .transition(.move(edge: .trailing).combined(with: .opacity))
             }
 
@@ -146,6 +147,8 @@ private struct PlayerContainer: View {
                 close()
             } else if showEpisodes {
                 showEpisodes = false
+            } else if showInfo {
+                showInfo = false
             } else if isFullScreen {
                 toggleFullScreen()
             } else {
@@ -181,8 +184,8 @@ private struct PlayerContainer: View {
         let mods = modifiers.intersection([.command, .option, .shift, .control])
         switch mods {
         case []: return Double(seekShort)
-        case [.option, .shift]: return Double(seekMedium)
-        case [.command, .shift]: return Double(seekLong)
+        case [.option]: return Double(seekMedium)
+        case [.command]: return Double(seekLong)
         default: return nil
         }
     }
@@ -482,7 +485,7 @@ private struct PlayerContainer: View {
         hideTask?.cancel()
         hideTask = Task {
             try? await Task.sleep(for: .seconds(3))
-            guard !Task.isCancelled, scrubbing == nil, !showEpisodes, controller.resumeOffer == nil else { return }
+            guard !Task.isCancelled, scrubbing == nil, !showEpisodes, !showInfo, controller.resumeOffer == nil else { return }
             controlsVisible = false
             NSCursor.setHiddenUntilMouseMoves(true)
         }

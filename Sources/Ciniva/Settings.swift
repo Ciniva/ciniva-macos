@@ -32,6 +32,7 @@ enum Prefs {
     static let seekMedium = "pref.seekMedium"
     static let seekLong = "pref.seekLong"
     static let autoUpdateCheck = "pref.autoUpdateCheck"
+    static let bufferSeconds = "pref.bufferSeconds"
 
     static func register() {
         UserDefaults.standard.register(defaults: [
@@ -47,7 +48,13 @@ enum Prefs {
             seekMedium: 30,
             seekLong: 60,
             autoUpdateCheck: true,
+            bufferSeconds: 60,
         ])
+    }
+
+    /// Seconds of video the players read ahead of the playhead.
+    static var buffer: Int {
+        max(5, UserDefaults.standard.integer(forKey: bufferSeconds))
     }
 
     static var enginePreference: EnginePreference {
@@ -78,6 +85,7 @@ private struct PlaybackSettings: View {
     @AppStorage(Prefs.seekShort) private var seekShort = 10
     @AppStorage(Prefs.seekMedium) private var seekMedium = 30
     @AppStorage(Prefs.seekLong) private var seekLong = 60
+    @AppStorage(Prefs.bufferSeconds) private var bufferSeconds = 60
 
     private let seekChoices = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 300, 600]
 
@@ -100,11 +108,19 @@ private struct PlaybackSettings: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Toggle("Count down and play the next episode automatically", isOn: $autoplayNext)
+                Picker("Buffer ahead", selection: $bufferSeconds) {
+                    ForEach([15, 30, 60, 120, 300, 600], id: \.self) { s in
+                        Text(s < 60 ? "\(s) seconds" : s == 60 ? "1 minute" : "\(s / 60) minutes").tag(s)
+                    }
+                }
+                Text("How far ahead of the playhead the player reads. More rides out a slow or busy network, uses more memory, and applies from the next video you open.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
             Section("Seeking (← / →)") {
                 seekPicker("Arrow", $seekShort)
-                seekPicker("⌥⇧ Arrow", $seekMedium)
-                seekPicker("⌘⇧ Arrow", $seekLong)
+                seekPicker("⌥ Arrow", $seekMedium)
+                seekPicker("⌘ Arrow", $seekLong)
                 Button("Reset to 10 s / 30 s / 60 s") {
                     seekShort = 10
                     seekMedium = 30

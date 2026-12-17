@@ -87,20 +87,25 @@ final class PlayerController {
             return
         }
         guard let client, let fileId = request.fileId else { return }
+        let local = Downloads.shared.localURL(fileId)
         let file: MediaFile
         do {
             file = try await client.file(fileId)
-        } catch CinivaError.unauthorized {
+        } catch CinivaError.unauthorized where local == nil {
             onUnauthorized?()
             return
         } catch {
-            errorMessage = error.localizedDescription
-            isBuffering = false
-            return
+            // Offline with a downloaded copy: play it with the details saved alongside.
+            guard local != nil, let stored = Downloads.shared.storedFile(fileId) else {
+                errorMessage = error.localizedDescription
+                isBuffering = false
+                return
+            }
+            file = stored
         }
         guard !stopped else { return }
         self.file = file
-        mediaURL = client.streamURL(fileId: fileId)
+        mediaURL = local ?? client.streamURL(fileId: fileId)
         sourceBadges = file.probe?.techBadges ?? []
         duration = file.totalSeconds
         if let c = file.creditsStart, c > 0, duration <= 0 || c < duration - 5 { credits = c }
@@ -316,6 +321,8 @@ final class PlayerController {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled, let self, var u = self.upNext, let c = u.countdown else { return }
+                // Paused by the viewer: hold the countdown (after the last frame playback has ended, not paused).
+                if self.isPaused && !self.ended { continue }
                 if c <= 1 {
                     self.playUpNext()
                     return
@@ -451,13 +458,23 @@ final class PlayerController {
         guard force || Date().timeIntervalSince(lastReport) >= 10 else { return }
         lastReport = Date()
         let pos = Int(position * 1000), dur = Int(duration * 1000)
-        Task { try? await client.saveProgress(fileId: fileId, positionMs: pos, durationMs: dur) }
+        Task { await Self.save(client, fileId: fileId, positionMs: pos, durationMs: dur) }
     }
 
     private func reportFinished() {
         guard let client, let fileId = request.fileId, duration > 0 else { return }
         let dur = Int(duration * 1000)
-        Task { try? await client.saveProgress(fileId: fileId, positionMs: dur, durationMs: dur) }
+        Task { await Self.save(client, fileId: fileId, positionMs: dur, durationMs: dur) }
+    }
+
+    /// Saves progress, or keeps it to send later when the server can't be reached (watching a download offline).
+    private static func save(_ client: CinivaClient, fileId: Int, positionMs: Int, durationMs: Int) async {
+        do {
+            try await client.saveProgress(fileId: fileId, positionMs: positionMs, durationMs: durationMs)
+        } catch CinivaError.http, CinivaError.unauthorized {
+        } catch {
+            PendingProgress.store(fileId: fileId, positionMs: positionMs, durationMs: durationMs)
+        }
     }
 
     // MARK: Live

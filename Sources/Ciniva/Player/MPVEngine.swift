@@ -60,9 +60,11 @@ final class MPVEngine: PlaybackEngine {
             ("ytdl", "no"),
             ("user-agent", "Ciniva/1.0"),
             ("cache", "yes"),
-            ("demuxer-max-bytes", "1024MiB"),
+            // Room for the chosen read-ahead at 4K remux bitrates (about 12 MiB/s).
+            ("demuxer-max-bytes", "\(max(1024, Prefs.buffer * 12))MiB"),
             ("demuxer-max-back-bytes", "256MiB"),
-            ("demuxer-readahead-secs", "60"),
+            ("demuxer-readahead-secs", "\(Prefs.buffer)"),
+            ("cache-secs", "\(Prefs.buffer)"),
             // Longer than the server's wait for data that is still downloading (3 min), so the server decides.
             ("network-timeout", "200"),
             ("audio-channels", "auto"),
