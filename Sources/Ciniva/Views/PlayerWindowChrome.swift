@@ -27,18 +27,31 @@ struct PlayerWindowChrome: NSViewRepresentable {
                 item.titlebarSeparatorStyle = .none
             }
             let center = NotificationCenter.default
-            for (name, hide) in [(NSWindow.willEnterFullScreenNotification, true), (NSWindow.didExitFullScreenNotification, false)] {
+            let changes: [(Notification.Name, Bool)] = [
+                (NSWindow.willEnterFullScreenNotification, true), (NSWindow.didEnterFullScreenNotification, true),
+                (NSWindow.willExitFullScreenNotification, false), (NSWindow.didExitFullScreenNotification, false),
+            ]
+            for (name, hide) in changes {
                 observers.append(center.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
-                    MainActor.assumeIsolated { self?.setButtons(hidden: hide) }
+                    MainActor.assumeIsolated { self?.setTitlebar(hidden: hide) }
                 })
             }
-            setButtons(hidden: window.styleMask.contains(.fullScreen))
+            setTitlebar(hidden: window.styleMask.contains(.fullScreen))
         }
 
-        private func setButtons(hidden: Bool) {
+        /// Full screen reveals the title bar over the player on hover; the collapsed sidebar's edge still draws in it, so
+        /// the whole bar goes invisible while the player is open.
+        private func setTitlebar(hidden: Bool) {
             for kind in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
                 target?.standardWindowButton(kind)?.isHidden = hidden
             }
+            titlebarContainer?.alphaValue = hidden ? 0 : 1
+        }
+
+        private var titlebarContainer: NSView? {
+            var view = target?.standardWindowButton(.closeButton)?.superview
+            while let v = view, !String(describing: type(of: v)).contains("TitlebarContainer") { view = v.superview }
+            return view
         }
 
         private func splitItems(_ vc: NSViewController?) -> [NSSplitViewItem] {
@@ -52,7 +65,7 @@ struct PlayerWindowChrome: NSViewRepresentable {
             observers.forEach(NotificationCenter.default.removeObserver)
             observers = []
             guard let target, let saved else { return }
-            setButtons(hidden: false)
+            setTitlebar(hidden: false)
             target.titleVisibility = saved.title
             target.titlebarAppearsTransparent = saved.transparent
             target.titlebarSeparatorStyle = saved.separator
